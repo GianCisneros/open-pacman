@@ -11,7 +11,10 @@ const DIRS = {
 const OPPOSITE = { left: 'right', right: 'left', up: 'down', down: 'up' };
 
 const PACMAN_SPEED = 0.125; // 1/8 celda/frame -> alinea cada 8 frames
-const GHOST_SPEED = 0.1;    // 1/10 celda/frame
+
+// Velocidad por tipo de fantasma (celdas/frame) y retardo de salida (frames).
+const GHOST_SPEEDS = { hunter: 0.11, ambusher: 0.1, flanker: 0.1, coward: 0.09 };
+const RELEASE_DELAYS = { hunter: 0, ambusher: 120, flanker: 240, coward: 360 };
 
 // Crea una partida nueva. Copia MAZE (pristino) a game.grid para poder comer
 // dots sin destruir el original, y reiniciar.
@@ -40,8 +43,12 @@ function createGame() {
       x: g.x,
       y: g.y,
       dir: 'up',
-      speed: GHOST_SPEED,
+      speed: GHOST_SPEEDS[ g.kind ],
       kind: g.kind,
+      releaseDelay: RELEASE_DELAYS[ g.kind ],
+      releaseTimer: 0,
+      mode: 'waiting',
+      paceDir: 1,
     } ) ),
   };
 }
