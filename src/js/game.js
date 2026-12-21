@@ -152,10 +152,31 @@ function moveGhost( game, g ) {
   const grid = game.grid;
   const width = grid[ 0 ].length;
 
+  // Espera en la pen: pacing vertical entre las filas 13 y 15 de la columna
+  // de inicio, acumulando releaseTimer hasta releaseDelay.
+  if ( g.mode === 'waiting' ) {
+    if ( aligned( g.x ) && aligned( g.y ) ) {
+      g.x = Math.round( g.x );
+      g.y = Math.round( g.y );
+      if ( g.y >= 15 ) g.paceDir = -1;
+      else if ( g.y <= 13 ) g.paceDir = 1;
+      g.dir = g.paceDir === 1 ? 'down' : 'up';
+    }
+    g.releaseTimer++;
+    if ( g.releaseTimer >= g.releaseDelay ) {
+      g.mode = 'exiting';
+      return;
+    }
+    const d = DIRS[ g.dir ];
+    g.x += d.x * g.speed;
+    g.y += d.y * g.speed;
+    return;
+  }
+
   if ( aligned( g.x ) && aligned( g.y ) ) {
     g.x = Math.round( g.x );
     g.y = Math.round( g.y );
-    decideGhost( game, g );
+    if ( g.mode === 'active' ) decideGhost( game, g );
     if ( !canMove( grid, g.x, g.y, g.dir, 'ghost' ) ) return;
   }
 
