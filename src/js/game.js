@@ -54,7 +54,10 @@ function createGame() {
 }
 
 function aligned( v ) {
-  return Math.abs( v - Math.round( v ) ) < 1e-3;
+  // Tolerancia 0.05 celdas (1 px a TILE=20): las velocidades 0.11 y 0.09 no
+  // son 1/n, asi que el fantasma se acerca al centro de celda sin caer en el
+  // exacto; con este margen decide giro cada ~9-11 frames sin atravesar muros.
+  return Math.abs( v - Math.round( v ) ) < 0.05;
 }
 
 // Una celda es muro para el actor dado?
@@ -166,6 +169,27 @@ function moveGhost( game, g ) {
     if ( g.releaseTimer >= g.releaseDelay ) {
       g.mode = 'exiting';
       return;
+    }
+    const d = DIRS[ g.dir ];
+    g.x += d.x * g.speed;
+    g.y += d.y * g.speed;
+    return;
+  }
+
+  // Salida de la pen: primero a la columna 13, luego subir hasta y <= 11.
+  // Regla determinista; no pasa por decideGhost.
+  if ( g.mode === 'exiting' ) {
+    if ( aligned( g.x ) && aligned( g.y ) ) {
+      g.x = Math.round( g.x );
+      g.y = Math.round( g.y );
+      if ( g.x !== 13 ) g.dir = g.x < 13 ? 'right' : 'left';
+      else if ( g.y > 11 ) g.dir = 'up';
+      else {
+        // Ya fuera: decide ya su primer giro (up esta bloqueado por el muro
+        // de la fila 10, asi que girara a izquierda/derecha en la fila 11).
+        g.mode = 'active';
+        decideGhost( game, g );
+      }
     }
     const d = DIRS[ g.dir ];
     g.x += d.x * g.speed;
