@@ -19,6 +19,13 @@ const RELEASE_DELAYS = { hunter: 0, ambusher: 120, flanker: 240, coward: 360 };
 // Power pellets y modo miedo.
 const PELLET_SCORE = 50;
 const FRIGHT_DURATION = 360; // 6 s a 60 fps
+const FRIGHT_SPEED_FACTOR = 0.6;
+
+// Un fantasma esta asustado solo si esta activo y el modo miedo esta encendido.
+// (Los de la pen — waiting/exiting — nunca se asustan.)
+function isFrightened( game, g ) {
+  return g.mode === 'active' && game.frightenedTimer > 0;
+}
 
 // Crea una partida nueva. Copia MAZE (pristino) a game.grid para poder comer
 // dots sin destruir el original, y reiniciar.
@@ -147,6 +154,12 @@ function decideGhost( game, g ) {
   // Sin salida (callejon): permitir el giro de 180.
   const choices = options.length ? options : [ '' + OPPOSITE[ g.dir ] ];
 
+  // Modo miedo: direccion al azar entre las validas; no se usa el target.
+  if ( isFrightened( game, g ) ) {
+    g.dir = choices[ Math.floor( Math.random() * choices.length ) ];
+    return;
+  }
+
   const px = Math.round( p.x );
   const py = Math.round( p.y );
 
@@ -249,9 +262,11 @@ function moveGhost( game, g ) {
     if ( !canMove( grid, g.x, g.y, g.dir, 'ghost' ) ) return;
   }
 
+  // Con miedo se mueve mas lento.
+  const speed = isFrightened( game, g ) ? g.speed * FRIGHT_SPEED_FACTOR : g.speed;
   const d = DIRS[ g.dir ];
-  g.x += d.x * g.speed;
-  g.y += d.y * g.speed;
+  g.x += d.x * speed;
+  g.y += d.y * speed;
   wrapTunnel( g, width );
 }
 
