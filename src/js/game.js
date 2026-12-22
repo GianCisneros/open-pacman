@@ -16,6 +16,10 @@ const PACMAN_SPEED = 0.125; // 1/8 celda/frame -> alinea cada 8 frames
 const GHOST_SPEEDS = { hunter: 0.11, ambusher: 0.1, flanker: 0.1, coward: 0.09 };
 const RELEASE_DELAYS = { hunter: 0, ambusher: 120, flanker: 240, coward: 360 };
 
+// Power pellets y modo miedo.
+const PELLET_SCORE = 50;
+const FRIGHT_DURATION = 360; // 6 s a 60 fps
+
 // Crea una partida nueva. Copia MAZE (pristino) a game.grid para poder comer
 // dots sin destruir el original, y reiniciar.
 function createGame() {
@@ -24,13 +28,15 @@ function createGame() {
   grid[ PACMAN_START.y ][ PACMAN_START.x ] = 0;
 
   let dots = 0;
-  for ( const row of grid ) for ( const v of row ) if ( v === 2 ) dots++;
+  for ( const row of grid ) for ( const v of row ) if ( v === 2 || v === 4 ) dots++;
 
   return {
     state: 'start',
     score: 0,
     lives: 3,
     dotsRemaining: dots,
+    frightenedTimer: 0, // frames restantes del modo miedo; 0 = apagado
+    eatCombo: 0,        // fantasmas comidos durante el efecto actual: 0..3
     grid,
     pacman: {
       x: PACMAN_START.x,
@@ -109,6 +115,17 @@ function movePacman( game ) {
       grid[ p.y ][ p.x ] = 0;
       game.score += 10;
       game.dotsRemaining--;
+    }
+    // Comer power pellet: activa el modo miedo y revierte a los fantasmas activos.
+    if ( grid[ p.y ][ p.x ] === 4 ) {
+      grid[ p.y ][ p.x ] = 0;
+      game.score += PELLET_SCORE;
+      game.dotsRemaining--;
+      game.frightenedTimer = FRIGHT_DURATION;
+      game.eatCombo = 0;
+      for ( const g of game.ghosts ) {
+        if ( g.mode === 'active' ) g.dir = OPPOSITE[ g.dir ];
+      }
     }
     // Si no puede seguir, se detiene en la celda.
     if ( !canMove( grid, p.x, p.y, p.dir, 'pacman' ) ) return;
@@ -244,6 +261,9 @@ function resetPositions( game ) {
   p.y = PACMAN_START.y;
   p.dir = 'left';
   p.nextDir = null;
+  // Perder una vida reinicia el modo miedo.
+  game.frightenedTimer = 0;
+  game.eatCombo = 0;
   game.ghosts.forEach( ( g, i ) => {
     g.x = GHOST_STARTS[ i ].x;
     g.y = GHOST_STARTS[ i ].y;
@@ -260,6 +280,12 @@ function collides( a, b ) {
 }
 
 function update( game ) {
+  // Decae el temporizador del modo miedo; al apagarse se limpia el combo.
+  if ( game.frightenedTimer > 0 ) {
+    game.frightenedTimer--;
+    if ( game.frightenedTimer === 0 ) game.eatCombo = 0;
+  }
+
   movePacman( game );
   game.ghosts.forEach( ( g ) => moveGhost( game, g ) );
 
