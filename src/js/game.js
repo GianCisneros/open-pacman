@@ -20,6 +20,7 @@ const RELEASE_DELAYS = { hunter: 0, ambusher: 120, flanker: 240, coward: 360 };
 const PELLET_SCORE = 50;
 const FRIGHT_DURATION = 360; // 6 s a 60 fps
 const FRIGHT_SPEED_FACTOR = 0.6;
+const FRIGHT_GHOST_SCORES = [ 200, 400, 800, 1600 ]; // combo, tope en [3]
 
 // Un fantasma esta asustado solo si esta activo y el modo miedo esta encendido.
 // (Los de la pen — waiting/exiting — nunca se asustan.)
@@ -304,16 +305,28 @@ function update( game ) {
   movePacman( game );
   game.ghosts.forEach( ( g ) => moveGhost( game, g ) );
 
-  for ( const g of game.ghosts ) {
-    if ( collides( game.pacman, g ) ) {
-      game.lives--;
-      if ( game.lives <= 0 ) {
-        game.state = 'lost';
-        return;
-      }
-      resetPositions( game );
-      break;
+  for ( let i = 0; i < game.ghosts.length; i++ ) {
+    const g = game.ghosts[ i ];
+    if ( !collides( game.pacman, g ) ) continue;
+
+    // Fantasma asustado: se come (combo 200/400/800/1600) y vuelve a la pen.
+    if ( isFrightened( game, g ) ) {
+      game.score += FRIGHT_GHOST_SCORES[ Math.min( game.eatCombo, 3 ) ];
+      game.eatCombo++;
+      g.x = GHOST_STARTS[ i ].x;
+      g.y = GHOST_STARTS[ i ].y;
+      g.dir = 'up';
+      g.mode = 'exiting'; // sale de la pen de inmediato
+      continue;
     }
+
+    game.lives--;
+    if ( game.lives <= 0 ) {
+      game.state = 'lost';
+      return;
+    }
+    resetPositions( game );
+    break;
   }
 
   if ( game.dotsRemaining <= 0 ) game.state = 'won';
