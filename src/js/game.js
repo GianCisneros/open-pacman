@@ -11,7 +11,10 @@ const DIRS = {
 const OPPOSITE = { left: 'right', right: 'left', up: 'down', down: 'up' };
 
 const PACMAN_SPEED = 0.125; // 1/8 celda/frame -> alinea cada 8 frames
-const GHOST_SPEED = 0.1;    // 1/10 celda/frame
+
+// Velocidad por tipo de fantasma (celdas/frame) y retardo de salida (frames).
+const GHOST_SPEEDS = { hunter: 0.11, ambusher: 0.1, flanker: 0.1, coward: 0.09 };
+const RELEASE_DELAYS = { hunter: 0, ambusher: 120, flanker: 240, coward: 360 };
 
 // Crea una partida nueva. Copia MAZE (pristino) a game.grid para poder comer
 // dots sin destruir el original, y reiniciar.
@@ -40,14 +43,21 @@ function createGame() {
       x: g.x,
       y: g.y,
       dir: 'up',
-      speed: GHOST_SPEED,
+      speed: GHOST_SPEEDS[ g.kind ],
       kind: g.kind,
+      releaseDelay: RELEASE_DELAYS[ g.kind ],
+      releaseTimer: 0,
+      mode: 'waiting',
+      paceDir: 1,
     } ) ),
   };
 }
 
 function aligned( v ) {
-  return Math.abs( v - Math.round( v ) ) < 1e-3;
+  // Tolerancia 0.05 celdas (1 px a TILE=20): las velocidades 0.11 y 0.09 no
+  // son 1/n, asi que el fantasma se acerca al centro de celda sin caer en el
+  // exacto; con este margen decide giro cada ~9-11 frames sin atravesar muros.
+  return Math.abs( v - Math.round( v ) ) < 0.05;
 }
 
 // Una celda es muro para el actor dado?
@@ -120,16 +130,44 @@ function decideGhost( game, g ) {
   // Sin salida (callejon): permitir el giro de 180.
   const choices = options.length ? options : [ '' + OPPOSITE[ g.dir ] ];
 
-  if ( g.kind === 'hunter' ) {
-    const px = Math.round( p.x );
-    const py = Math.round( p.y );
+  const px = Math.round( p.x );
+  const py = Math.round( p.y );
+
+  // Target de decisión por tipo: hunter = casilla de Pac-Man;
+  // ambusher = 4 casillas delante de Pac-Man en su dirección;
+  // flanker = 2×(Pac-Man + 2 adelante) − posición del hunter;
+  // coward = Pac-Man si está a más de 8 casillas, si no su esquina.
+  let tx = px;
+  let ty = py;
+  if ( g.kind === 'ambusher' ) {
+    const pd = DIRS[ p.dir ];
+    tx = px + pd.x * 4;
+    ty = py + pd.y * 4;
+  } else if ( g.kind === 'flanker' ) {
+    const pd = DIRS[ p.dir ];
+    const hunter = game.ghosts.find( ( gh ) => gh.kind === 'hunter' );
+    tx = 2 * ( px + pd.x * 2 ) - Math.round( hunter.x );
+    ty = 2 * ( py + pd.y * 2 ) - Math.round( hunter.y );
+  } else if ( g.kind === 'coward' ) {
+    const dist = Math.abs( Math.round( g.x ) - px ) + Math.abs( Math.round( g.y ) - py );
+    if ( dist > 8 ) {
+      tx = px;
+      ty = py;
+    } else {
+      tx = 1;
+      ty = 29;
+    }
+  }
+
+  if ( g.kind === 'hunter' || g.kind === 'ambusher' ||
+       g.kind === 'flanker' || g.kind === 'coward' ) {
     let best = choices[ 0 ];
     let bestDist = Infinity;
     for ( const dir of choices ) {
       const d = DIRS[ dir ];
       const nx = g.x + d.x;
       const ny = g.y + d.y;
-      const dist = Math.abs( nx - px ) + Math.abs( ny - py );
+      const dist = Math.abs( nx - tx ) + Math.abs( ny - ty );
       if ( dist < bestDist ) {
         bestDist = dist;
         best = dir;
@@ -145,10 +183,52 @@ function moveGhost( game, g ) {
   const grid = game.grid;
   const width = grid[ 0 ].length;
 
+  // Espera en la pen: pacing vertical entre las filas 13 y 15 de la columna
+  // de inicio, acumulando releaseTimer hasta releaseDelay.
+  if ( g.mode === 'waiting' ) {
+    if ( aligned( g.x ) && aligned( g.y ) ) {
+      g.x = Math.round( g.x );
+      g.y = Math.round( g.y );
+      if ( g.y >= 15 ) g.paceDir = -1;
+      else if ( g.y <= 13 ) g.paceDir = 1;
+      g.dir = g.paceDir === 1 ? 'down' : 'up';
+    }
+    g.releaseTimer++;
+    if ( g.releaseTimer >= g.releaseDelay ) {
+      g.mode = 'exiting';
+      return;
+    }
+    const d = DIRS[ g.dir ];
+    g.x += d.x * g.speed;
+    g.y += d.y * g.speed;
+    return;
+  }
+
+  // Salida de la pen: primero a la columna 13, luego subir hasta y <= 11.
+  // Regla determinista; no pasa por decideGhost.
+  if ( g.mode === 'exiting' ) {
+    if ( aligned( g.x ) && aligned( g.y ) ) {
+      g.x = Math.round( g.x );
+      g.y = Math.round( g.y );
+      if ( g.x !== 13 ) g.dir = g.x < 13 ? 'right' : 'left';
+      else if ( g.y > 11 ) g.dir = 'up';
+      else {
+        // Ya fuera: decide ya su primer giro (up esta bloqueado por el muro
+        // de la fila 10, asi que girara a izquierda/derecha en la fila 11).
+        g.mode = 'active';
+        decideGhost( game, g );
+      }
+    }
+    const d = DIRS[ g.dir ];
+    g.x += d.x * g.speed;
+    g.y += d.y * g.speed;
+    return;
+  }
+
   if ( aligned( g.x ) && aligned( g.y ) ) {
     g.x = Math.round( g.x );
     g.y = Math.round( g.y );
-    decideGhost( game, g );
+    if ( g.mode === 'active' ) decideGhost( game, g );
     if ( !canMove( grid, g.x, g.y, g.dir, 'ghost' ) ) return;
   }
 
@@ -168,6 +248,10 @@ function resetPositions( game ) {
     g.x = GHOST_STARTS[ i ].x;
     g.y = GHOST_STARTS[ i ].y;
     g.dir = 'up';
+    // Reinicio completo de la espera: cada vida repite la escalera de salida.
+    g.mode = 'waiting';
+    g.releaseTimer = 0;
+    g.paceDir = 1;
   } );
 }
 
