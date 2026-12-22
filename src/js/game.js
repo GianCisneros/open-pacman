@@ -220,6 +220,10 @@ function resetPositions( game ) {
     g.x = GHOST_STARTS[ i ].x;
     g.y = GHOST_STARTS[ i ].y;
     g.dir = 'up';
+    // Reinicio completo de la espera: cada vida repite la escalera de salida.
+    g.mode = 'waiting';
+    g.releaseTimer = 0;
+    g.paceDir = 1;
   } );
 }
 
