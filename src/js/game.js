@@ -130,16 +130,27 @@ function decideGhost( game, g ) {
   // Sin salida (callejon): permitir el giro de 180.
   const choices = options.length ? options : [ '' + OPPOSITE[ g.dir ] ];
 
-  if ( g.kind === 'hunter' ) {
-    const px = Math.round( p.x );
-    const py = Math.round( p.y );
+  const px = Math.round( p.x );
+  const py = Math.round( p.y );
+
+  // Target de decisión por tipo: hunter = casilla de Pac-Man;
+  // ambusher = 4 casillas delante de Pac-Man en su dirección.
+  let tx = px;
+  let ty = py;
+  if ( g.kind === 'ambusher' ) {
+    const pd = DIRS[ p.dir ];
+    tx = px + pd.x * 4;
+    ty = py + pd.y * 4;
+  }
+
+  if ( g.kind === 'hunter' || g.kind === 'ambusher' ) {
     let best = choices[ 0 ];
     let bestDist = Infinity;
     for ( const dir of choices ) {
       const d = DIRS[ dir ];
       const nx = g.x + d.x;
       const ny = g.y + d.y;
-      const dist = Math.abs( nx - px ) + Math.abs( ny - py );
+      const dist = Math.abs( nx - tx ) + Math.abs( ny - ty );
       if ( dist < bestDist ) {
         bestDist = dist;
         best = dir;
