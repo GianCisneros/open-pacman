@@ -134,16 +134,22 @@ function decideGhost( game, g ) {
   const py = Math.round( p.y );
 
   // Target de decisión por tipo: hunter = casilla de Pac-Man;
-  // ambusher = 4 casillas delante de Pac-Man en su dirección.
+  // ambusher = 4 casillas delante de Pac-Man en su dirección;
+  // flanker = 2×(Pac-Man + 2 adelante) − posición del hunter.
   let tx = px;
   let ty = py;
   if ( g.kind === 'ambusher' ) {
     const pd = DIRS[ p.dir ];
     tx = px + pd.x * 4;
     ty = py + pd.y * 4;
+  } else if ( g.kind === 'flanker' ) {
+    const pd = DIRS[ p.dir ];
+    const hunter = game.ghosts.find( ( gh ) => gh.kind === 'hunter' );
+    tx = 2 * ( px + pd.x * 2 ) - Math.round( hunter.x );
+    ty = 2 * ( py + pd.y * 2 ) - Math.round( hunter.y );
   }
 
-  if ( g.kind === 'hunter' || g.kind === 'ambusher' ) {
+  if ( g.kind === 'hunter' || g.kind === 'ambusher' || g.kind === 'flanker' ) {
     let best = choices[ 0 ];
     let bestDist = Infinity;
     for ( const dir of choices ) {
