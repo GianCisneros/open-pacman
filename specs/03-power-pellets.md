@@ -1,6 +1,6 @@
 # SPEC 03 — Power pellets y modo miedo
 
-> **Status:** Approved
+> **Status:** Implemented
 > **Depends on:** —
 > **Date:** 2026-12-22
 > **Objective:** Agregar 4 power pellets al laberinto que al comerlos activan el modo miedo: los fantasmas activos se vuelven azules, más lentos, aleatorios y comibles durante 6 segundos.
