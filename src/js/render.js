@@ -5,6 +5,7 @@ const TILE = 20;
 const WALL_COLOR = '#2121ff';
 const DOOR_COLOR = '#ffb8ff';
 const DOT_COLOR = '#ffb897';
+const FRIGHT_COLOR = '#2121ff'; // azul del modo miedo
 
 function cellCenter( x, y ) {
   return { cx: x * TILE + TILE / 2, cy: y * TILE + TILE / 2 };
@@ -160,6 +161,17 @@ function drawHUD( ctx, game, W ) {
 
 const GHOST_COLORS = [ '#ff0000', '#00ffff', '#ffb8ff', '#ffb852' ];
 
+// Color por fantasma: asustado = azul; en el ultimo segundo (<= 60 frames)
+// parpadea a blanco cada 15 frames; si no, su color normal. Los de la pen
+// (waiting/exiting) nunca se asustan, asi que conservan su color.
+function ghostColor( game, g, i ) {
+  if ( !isFrightened( game, g ) ) return GHOST_COLORS[ i ] || '#ff0000';
+  if ( game.frightenedTimer <= 60 && Math.floor( game.frightenedTimer / 15 ) % 2 === 1 ) {
+    return '#fff';
+  }
+  return FRIGHT_COLOR;
+}
+
 function draw( ctx, game, frame ) {
   const grid = game.grid;
   const W = grid[ 0 ].length;
@@ -173,7 +185,7 @@ function draw( ctx, game, frame ) {
   drawDots( ctx, grid );
   drawPowerPellets( ctx, grid, frame );
   drawPacman( ctx, game.pacman, frame );
-  game.ghosts.forEach( ( g, i ) => drawGhost( ctx, g, GHOST_COLORS[ i ] || '#ff0000' ) );
+  game.ghosts.forEach( ( g, i ) => drawGhost( ctx, g, ghostColor( game, g, i ) ) );
   drawHUD( ctx, game, W );
 }
 
